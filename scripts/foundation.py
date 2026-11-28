@@ -31,14 +31,6 @@ def install(output, cfg):
     # Missing trade history must not assert that no sellers exist.
     text = text.replace('source?t("none"):t("no")',
                         '(source&&!(snapshot.errors||[]).includes(isHolder||isService?"holders":"trades"))?t("none"):t("no")')
-    # Include source-specific times/errors in existing status UI, after every refresh.
-    text = text.replace(' $(\'syncDetail\').textContent=detail;', ''' const labels=ru?{holders:"Холдеры",trades:"Операции / график",burns:"Сжигания",pools:"Пулы",domains:"Домены"}:{holders:"Holders",trades:"Trades / chart",burns:"Burns",pools:"Pools",domains:"Domains"};
- $('sectionStatusTitle').textContent=ru?'Актуальность разделов':'Section freshness';
- $('sectionStatusRows').replaceChildren(...Object.entries(labels).map(([key,label])=>{
-   const part=snapshot[key],unavailable=(snapshot.errors||[]).includes(key);
-   return el('p',label+': '+(part?.asOf?stamp(part.asOf):(ru?'нет данных':'unavailable'))+(unavailable?(ru?' (ошибка обновления)':' (refresh failed)'):''));
- }));
- $('syncDetail').textContent=detail;''', 1)
     # Expose provenance where a person is choosing whether to trust an attribution.
     text = text.replace('const address=addr(raw,(holder&&identity?.role)||domain||name);',
         'const address=addr(raw,(holder&&identity?.role)||domain||name);\n'
@@ -48,13 +40,10 @@ def install(output, cfg):
     page = output / "web/page.html"
     page.write_text(page.read_text().replace('<div id="rank"></div>',
         '<div id="rank"></div><button id="holdersMore" type="button" class="more" aria-controls="rank" aria-expanded="false" hidden></button>'))
-    page.write_text(page.read_text().replace('<small id="syncDetail"></small>',
-        '<small id="syncDetail"></small><details id="sectionStatus"><summary id="sectionStatusTitle"></summary><div id="sectionStatusRows"></div></details>'))
     style = output / "web/telegram-taste.css"
     style.write_text(style.read_text()+'''\n#holdersMore{display:block;margin:16px auto 0;min-height:44px;max-width:100%;padding:10px 18px;border:1px solid #567296;border-radius:10px;background:#132447;color:#eff8ff;cursor:pointer;font:inherit}
 #holdersMore[hidden]{display:none!important}
-#syncDetail,#sectionStatus{overflow-wrap:anywhere}
-#sectionStatus{margin-top:8px;font-size:14px}#sectionStatus summary{cursor:pointer;min-height:32px}#sectionStatus p{margin:6px 0}
+#syncDetail{overflow-wrap:anywhere}
 ''')
     # Builders check identity and size before replacing the previous working file.
     build = output / "build.py"
