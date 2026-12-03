@@ -1,0 +1,62 @@
+/* Read-only browser smoke test of generated public observatory pages. */
+const { chromium } = require('playwright');
+const fs = require('node:fs/promises');
+const os = require('node:os');
+const path = require('node:path');
+const {pathToFileURL} = require('node:url');
+
+const projects = ['REDO','LOOT','DUREV','MTONGA','YODA','DUST','JETTON','GRM','GROYP','STORM','Hamster','CATI','STON','UTYA','EVAA','CHERRY','TONNEL'];
+
+async function main() {
+  const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'observatory-ui-'));
+  const browser = await chromium.launch({headless:true});
+  let failures = 0;
+  try {
+    for (const repo of projects) {
+      const errors = [];
+      try {
+        const res = await fetch(`https://raw.githubusercontent.com/Freebielife/${repo}/main/index.html`, {cache:'no-store'});
+        if (!res.ok) throw new Error(`HTML HTTP ${res.status}`);
+        const bytes = Buffer.from(await res.arrayBuffer());
+        if (bytes.length > 2500000) throw new Error(`HTML exceeds limit: ${bytes.length}`);
+        if (!bytes.includes(Buffer.from('snapshot.offlinePreview'))) throw new Error('HTML has not been rebuilt with the new offline preview logic');
+        const file = path.join(dir, `${repo}.html`);
+        await fs.writeFile(file, bytes);
+        for (const width of [320, 393, 1440]) {
+          const page = await browser.newPage({viewport:{width,height:900}});
+          try {
+            page.on('pageerror', e => errors.push(`${width}: ${e.message}`));
+            page.on('request', req => {if(['script','stylesheet','image','font'].includes(req.resourceType()) && /^https?:/.test(req.url())) errors.push(`${width}: external rendering resource`);});
+            await page.route('http**/*', route => route.abort());
+            await page.goto(pathToFileURL(file).href, {waitUntil:'domcontentloaded'});
+            await page.locator('#syncDetail').waitFor({state:'attached'});
+            const inspect = () => page.evaluate(() => ({
+              overflow:document.documentElement.scrollWidth>innerWidth,
+              brokenImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,
+              invalidAnchors:[...document.querySelectorAll('a[href]')].filter(a=>a.getAttribute('href').startsWith('#')&&!document.getElementById(a.hash.slice(1))).length,
+              ranks:document.querySelectorAll('#rank .rankingRow').length,
+              operations:document.querySelector('#feed')?.children.length,
+              emptyButtons:[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!b.textContent.trim()&&!b.getAttribute('aria-label')).length,
+              language:document.documentElement.lang,
+            }));
+            for(const lang of ['ru','en']) {
+              await page.locator(`#${lang}`).click();
+              const result = await inspect();
+              if(result.overflow || result.brokenImages || result.invalidAnchors || result.emptyButtons || result.language!==lang || !result.ranks || !result.operations) errors.push(`${width}/${lang}: ${JSON.stringify(result)}`);
+            }
+            for (const id of ['holdersMore','more']) {
+              const button = page.locator(`#${id}`);
+              if (await button.isVisible()) {await button.click(); await button.click();}
+            }
+            await page.locator('#views button').nth(1).click();
+            await page.locator('#views button').first().click();
+          } finally {await page.close();}
+        }
+        console.log(JSON.stringify({repo,bytes:bytes.length,ok:errors.length===0,errors}));
+      } catch(e) {errors.push(e.message); console.log(JSON.stringify({repo,ok:false,errors}));}
+      if (errors.length) failures++;
+    }
+  } finally {await browser.close();}
+  if(failures) process.exitCode=1;
+}
+main().catch(e=>{console.error(e);process.exitCode=1});
