@@ -18,5 +18,4 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save playwright
-      - run: npx playwright install --with-deps chromium
-      - run: node scripts/check_fleet_ui.cjs
+      - run: CHROME_BIN="$(command -v google-chrome)" node scripts/check_fleet_ui.cjs

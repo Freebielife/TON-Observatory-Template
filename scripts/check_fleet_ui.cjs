@@ -10,7 +10,7 @@ const projects = ['REDO','LOOT','DUREV','MTONGA','YODA','DUST','JETTON','GRM','G
 
 async function main() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'observatory-ui-'));
-  const browser = await chromium.launch({headless:true});
+  const browser = await chromium.launch({headless:true, ...(process.env.CHROME_BIN?{executablePath:process.env.CHROME_BIN}:{})});
   let failures = 0;
   try {
     for (const repo of projects) {
