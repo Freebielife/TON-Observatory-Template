@@ -36,6 +36,13 @@ def install(output, cfg):
         'const address=addr(raw,(holder&&identity?.role)||domain||name);\n'
         '  if(identity?.roleSource)address.title=(identity.serviceCategory||"service")+" · "+identity.roleSource;')
     text = text.replace("minutes>=150", "minutes>=60")
+    text = text.replace(" $('syncDetail').textContent=detail;",
+        " if(snapshot.offlinePreview) detail+=' · '+(ru?'Автономная копия: история и метки ограничены до загрузки полной версии.':'Offline copy: history and wallet labels are limited until the full snapshot loads.');\n"
+        " $('syncDetail').textContent=detail;")
+    text = text.replace(' const more=$("holdersMore");',
+        ' if(!isHolder&&!isService&&snapshot.offlinePreview&&source?.since>source.asOf-sellerDays*day)\n'
+        '   $("rank").prepend(el("p",t("partial")+" · "+t("since")+" "+stamp(source.since),"empty"));\n'
+        ' const more=$("holdersMore");')
     app.write_text(text)
     page = output / "web/page.html"
     page.write_text(page.read_text().replace('<div id="rank"></div>',
@@ -48,10 +55,22 @@ def install(output, cfg):
     # Builders check identity and size before replacing the previous working file.
     build = output / "build.py"
     value = build.read_text().replace('from scripts.icon_pack import embedded_script',
-        'from scripts.icon_pack import embedded_script\nfrom scripts.project_runtime import publish_html')
+        'from scripts.icon_pack import embedded_script\nfrom scripts.project_runtime import publish_html, read_project, DEFAULT_MAX_HTML_BYTES\nfrom scripts.offline_snapshot import fit_snapshot')
+    value = value.replace('payload = json.dumps(snapshot, ensure_ascii=False, separators=(",", ":")).replace("<", r"\\u003c")',
+        'limit = read_project(ROOT).get("max_html_bytes", DEFAULT_MAX_HTML_BYTES)\n'
+        'budget = limit - len(template.replace("__SNAPSHOT__", "").encode("utf-8"))\n'
+        'view, payload = fit_snapshot(snapshot, budget)')
     value = value.replace('(ROOT / "index.html").write_text(result)',
                           'publish_html(ROOT, result, snapshot)')
     build.write_text(value)
+    verify = output / "verify.py"
+    value = verify.read_text().replace('from pathlib import Path',
+        'from pathlib import Path\nfrom scripts.project_runtime import read_project, DEFAULT_MAX_HTML_BYTES\nfrom scripts.offline_snapshot import fit_snapshot')
+    value = value.replace('assert payload and json.loads(payload[1]) == snapshot',
+        'assert payload\nlimit = read_project(root).get("max_html_bytes", DEFAULT_MAX_HTML_BYTES)\n'
+        'budget = limit - len(page.encode("utf-8")) + len(payload[1].encode("utf-8"))\n'
+        'view, _ = fit_snapshot(snapshot, budget)\nassert json.loads(payload[1]) == view')
+    verify.write_text(value)
     runner = output / "scripts/refresh_observatory.py"
     value = runner.read_text().replace('import domains', 'import domains\nfrom scripts.project_runtime import read_project, check_identity, decorate_snapshot')
     value = value.replace('    SNAPSHOT.parent.mkdir', '    project = read_project(ROOT)\n    check_identity(snapshot, project)\n    decorate_snapshot(snapshot, project)\n    SNAPSHOT.parent.mkdir', 1)
