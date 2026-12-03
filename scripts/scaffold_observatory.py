@@ -31,7 +31,7 @@ def source_file(relative):
 
 DEXES = {"stonfi": ("STON.fi", "ston", "https://app.ston.fi"),
          "dedust": ("DeDust", "dedust", "https://dedust.io")}
-CORE = ("scripts/project_runtime.py", "scripts/offline_snapshot.py", "tests/test_offline_snapshot.py", "trade_history.py", "tests/test_trade_history.py", "service_registry.py", "common-services.json", "tests/test_service_registry.py", "assets.py", "trades.py", "pools.py", "collect.py", "domains.py",
+CORE = ("scripts/project_runtime.py", "scripts/offline_snapshot.py", "tests/test_offline_snapshot.py", "scripts/refresh_report.py", "tests/test_refresh_report.py", "trade_history.py", "tests/test_trade_history.py", "service_registry.py", "common-services.json", "tests/test_service_registry.py", "assets.py", "trades.py", "pools.py", "collect.py", "domains.py",
         "verify.py", "web/app.js", "web/page.html", "web/style.css",
         "web/telegram-taste.css", "web/market-cap.js", "web/snapshot-loader.js",
         "scripts/icon_pack.py", "scripts/publish_snapshot.py",
@@ -853,8 +853,10 @@ jobs:
           python3 verify.py
           python3 scripts/publish_snapshot.py
       - name: Report partial collection
-        if: steps.collect.outcome == 'failure'
-        run: exit 1
+        if: always() && steps.collect.outcome != 'skipped'
+        run: |
+          if [ "${{ steps.collect.outcome }}" = "failure" ]; then exit 1; fi
+          python3 -m scripts.refresh_report
 '''
 
 

@@ -5,7 +5,8 @@ const os = require('node:os');
 const path = require('node:path');
 const {pathToFileURL} = require('node:url');
 
-const projects = ['REDO','LOOT','DUREV','MTONGA','YODA','DUST','JETTON','GRM','GROYP','STORM','Hamster','CATI','STON','UTYA','EVAA','CHERRY','TONNEL'];
+const projects = ['REDO','LOOT','DUREV','MTONGA','YODA','DUST','JETTON','GRM','GROYP','STORM','Hamster','CATI','STON','UTYA','EVAA','CHERRY','TONNEL',
+  'Build','GEM','HYDRA','DYOR','JVT','WOOF','KINGY','UTON','RAFF','PHOENIX','BOLT','NAPIWAS','ARNI','Joystick','TONY','VNUK','FISH','GEMSTON','XROCK','ANON','WEB3','ARBUZ','NOT-MEME','Lambo'];
 
 async function main() {
   const dir = await fs.mkdtemp(path.join(os.tmpdir(), 'observatory-ui-'));
@@ -30,6 +31,7 @@ async function main() {
             await page.route('http**/*', route => route.abort());
             await page.goto(pathToFileURL(file).href, {waitUntil:'domcontentloaded'});
             await page.locator('#syncDetail').waitFor({state:'attached'});
+            await page.locator('#views button').first().waitFor({state:'visible'});
             const inspect = () => page.evaluate(() => ({
               overflow:document.documentElement.scrollWidth>innerWidth,
               brokenImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,
@@ -51,6 +53,15 @@ async function main() {
             await page.locator('#views button').nth(1).click();
             await page.locator('#views button').first().click();
           } finally {await page.close();}
+        }
+        if(repo==='REDO') {
+          const page = await browser.newPage({viewport:{width:393,height:900}});
+          try {
+            await page.goto(pathToFileURL(file).href, {waitUntil:'domcontentloaded'});
+            await page.waitForFunction(() => typeof snapshot!=='undefined' && !snapshot.offlinePreview && snapshot.trades?.rows?.length>10000, undefined, {timeout:60000});
+            console.log(JSON.stringify({repo,fullHistoryRestored:true}));
+          } catch(e){errors.push(`full archive load: ${e.message}`);}
+          finally {await page.close();}
         }
         console.log(JSON.stringify({repo,bytes:bytes.length,ok:errors.length===0,errors}));
       } catch(e) {errors.push(e.message); console.log(JSON.stringify({repo,ok:false,errors}));}
