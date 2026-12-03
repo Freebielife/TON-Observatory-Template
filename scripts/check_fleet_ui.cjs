@@ -37,6 +37,8 @@ async function main() {
               brokenImages:[...document.images].filter(i=>i.complete&&!i.naturalWidth).length,
               invalidAnchors:[...document.querySelectorAll('a[href]')].filter(a=>a.getAttribute('href').startsWith('#')&&!document.getElementById(a.hash.slice(1))).length,
               ranks:document.querySelectorAll('#rank .rankingRow').length,
+              rankText:document.querySelector('#rank')?.textContent||'',
+              holderMismatch:typeof snapshot!=='undefined' && snapshot.refreshStatus?.holders?.error==='HolderSupplyMismatch',
               operations:document.querySelector('#feed')?.children.length,
               emptyButtons:[...document.querySelectorAll('button')].filter(b=>b.getClientRects().length&&!b.textContent.trim()&&!b.getAttribute('aria-label')).length,
               language:document.documentElement.lang,
@@ -44,7 +46,10 @@ async function main() {
             for(const lang of ['ru','en']) {
               await page.locator(`#${lang}`).click();
               const result = await inspect();
-              if(result.overflow || result.brokenImages || result.invalidAnchors || result.emptyButtons || result.language!==lang || !result.ranks || !result.operations) errors.push(`${width}/${lang}: ${JSON.stringify(result)}`);
+              // uTON is an archived protocol with a verified supply mismatch; its
+              // existing fail-closed warning is correct, not a fabricated rank.
+              const validArchivedRank=repo==='UTON'&&result.holderMismatch&&!result.ranks&&result.rankText.includes(lang==='ru'?'Баланс кошелька превышает выпуск':'A wallet balance exceeds the supply');
+              if(result.overflow || result.brokenImages || result.invalidAnchors || result.emptyButtons || result.language!==lang || (!result.ranks&&!validArchivedRank) || !result.operations) errors.push(`${width}/${lang}: ${JSON.stringify({...result,rankText:result.rankText.slice(0,300)})}`);
             }
             for (const id of ['holdersMore','more']) {
               const button = page.locator(`#${id}`);
