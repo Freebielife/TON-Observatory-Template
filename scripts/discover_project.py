@@ -12,6 +12,7 @@ from urllib.parse import urlencode
 
 from scripts.http_json import fetch
 from scripts.project_runtime import VERSION, canonical_address
+from scripts.release_v2 import USDT_MASTER
 from scripts.project_branding import prepare as prepare_branding
 from scripts.project_description import from_metadata, validate as validate_description
 
@@ -24,7 +25,8 @@ def discover(master, owner, repo, *, read=fetch):
     raw = canonical_address(master)
     # Emit one stable friendly encoding for all generated consumers.
     import base64, binascii
-    body = bytes([0x11, 0]) + bytes.fromhex(raw[2:])
+    chain, address_hex = raw.split(':')
+    body = bytes([0x11, int(chain) % 256]) + bytes.fromhex(address_hex)
     master = base64.urlsafe_b64encode(body + binascii.crc_hqx(body, 0).to_bytes(2, "big")).decode()
     token = read("/jettons/" + master)
     meta = token["metadata"]
@@ -46,7 +48,9 @@ def discover(master, owner, repo, *, read=fetch):
             rel, attrs = pool["relationships"], pool["attributes"]
             sides = [canonical_address(rel[k]["data"]["id"].removeprefix("ton_")) for k in ("base_token", "quote_token")]
             dex = DEXES.get(rel["dex"]["data"]["id"])
-            if sorted(sides) != sorted([raw, canonical_address(NATIVE)]) or not dex:
+            quote = next((label for label, address in [('TON',NATIVE),('USDT',USDT_MASTER)]
+                          if sorted(sides)==sorted([raw,canonical_address(address)])),None)
+            if not quote or not dex:
                 continue
             address = attrs["address"]
             canonical_address(address)
@@ -61,8 +65,13 @@ def discover(master, owner, repo, *, read=fetch):
                     swap = action["JettonSwap"]
                     incoming = (swap.get("jetton_master_in") or {}).get("address")
                     outgoing = (swap.get("jetton_master_out") or {}).get("address")
-                    buy = outgoing and canonical_address(outgoing) == raw and incoming is None and int(swap.get("ton_in", 0)) > 0
-                    sell = incoming and canonical_address(incoming) == raw and outgoing is None and int(swap.get("ton_out", 0)) > 0
+                    if quote == 'USDT':
+                        tether = canonical_address(USDT_MASTER)
+                        buy = outgoing and incoming and canonical_address(outgoing)==raw and canonical_address(incoming)==tether and int(swap.get('amount_in',0))>0 and int(swap.get('amount_out',0))>0
+                        sell = outgoing and incoming and canonical_address(incoming)==raw and canonical_address(outgoing)==tether and int(swap.get('amount_in',0))>0 and int(swap.get('amount_out',0))>0
+                    else:
+                        buy = outgoing and canonical_address(outgoing) == raw and incoming is None and int(swap.get("ton_in", 0)) > 0
+                        sell = incoming and canonical_address(incoming) == raw and outgoing is None and int(swap.get("ton_out", 0)) > 0
                     if swap.get("dex") == dex and (buy or sell):
                         proven = True
             if proven:
@@ -70,14 +79,17 @@ def discover(master, owner, repo, *, read=fetch):
                 liquidity = Decimal(attrs.get("reserve_in_usd") or "0")
                 if not liquidity.is_finite() or liquidity < 0:
                     raise ValueError("Invalid candidate liquidity")
-                candidates.append((liquidity, {"address": address, "dex": dex, "quote": "TON",
-                    "evidence": "https://tonapi.io/v2/accounts/" + address + "/events?limit=100"}))
+                config = {"address": address, "dex": dex, "quote": quote,
+                    "evidence": "https://tonapi.io/v2/accounts/" + address + "/events?limit=100"}
+                if quote=='USDT':
+                    config.update(quote_master=USDT_MASTER,quote_decimals=6)
+                candidates.append((liquidity, config))
         if len(response["data"]) < 20:
             break
     else:
         raise ValueError("Pool discovery pagination limit; use reviewed configuration")
     if not candidates:
-        raise ValueError("No supported TON pair with verified successful swaps; no site generated")
+        raise ValueError("No supported TON/USDT pair with verified successful swaps; no site generated")
     unique = {}
     for liquidity, pool in sorted(candidates, key=lambda item: (-item[0], item[1]["address"])):
         unique.setdefault(canonical_address(pool["address"]), pool)
@@ -86,7 +98,7 @@ def discover(master, owner, repo, *, read=fetch):
             "master": master, "decimals": decimals, "github": {"owner": owner, "repo": repo},
             "pools": pools, "primary_pool": pools[0]["address"], "links": {}, "services": {},
             "_metadata_image": meta.get("image"), "engine_version": VERSION, "discovery": {"checkedAt": int(time.time()), "sources": sources,
-                "primaryPoolPolicy": "largest indexed USD liquidity among swap-verified supported TON pools"}}
+                "primaryPoolPolicy": "largest indexed USD liquidity among swap-verified supported TON/USDT pools"}}
     description = from_metadata(meta, sources[0])
     if description:
         cfg["project_description"] = description

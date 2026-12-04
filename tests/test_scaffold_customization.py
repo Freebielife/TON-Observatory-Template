@@ -82,7 +82,8 @@ class CustomizationTests(unittest.TestCase):
         self.assertIn("Официальная страница стейкинга", page)
         self.assertIn('data-brand="project"', page)
         self.assertIn('const brand=anchor.dataset.brand||markFromLink(anchor);', app)
-        self.assertIn('id="stakingTotal">—</strong>', page)
+        self.assertIn('class="panel resources supplyPanel" hidden', page)
+        self.assertNotIn('id="stakingTotal"', page)
         self.assertNotIn("APY", page)
         # The staking link is optional and must never be copied to other projects.
         self.cfg["links"].pop("staking")

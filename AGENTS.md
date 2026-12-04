@@ -6,7 +6,8 @@ reference/ files, scripts, shared registry and tests. Ludoman is an independent
 project and may be changed without migrating its customizations here.
 
 Before creating a site:
-- Read docs/BRANDING_STANDARD.md and docs/PROJECT_WORKFLOW.md.
+- Read docs/BRANDING_STANDARD.md, docs/PROJECT_WORKFLOW.md,
+  docs/TON-observatories-changes.md and docs/FOUNDATION_V2.md.
 - Gather contract, repository, metadata/site logo with source, explicitly selected
   section flag and project Telegram channel. Find verifiable inputs independently;
   ask only for missing essential inputs. Never invent a channel or flag mapping.

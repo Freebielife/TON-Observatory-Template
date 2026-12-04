@@ -20,3 +20,5 @@ def check_reference():
 
 if __name__=='__main__':
     print('Verified local reference files:',check_reference())
+    from scripts.release_v2 import check_v2
+    print('Verified v2 sources and artwork:',check_v2())

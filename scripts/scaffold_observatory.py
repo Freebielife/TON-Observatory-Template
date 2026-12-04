@@ -20,6 +20,7 @@ from scripts.check_reference import check_reference
 from scripts.foundation import install as install_foundation
 from scripts.project_branding import validate_config as validate_branding, install as install_branding, BrandingError
 from scripts.project_description import validate as validate_description, section as description_section
+from scripts.release_v2 import install as install_v2, USDT_MASTER, DYOR_MASTER
 
 ROOT = Path(__file__).resolve().parents[1]
 REFERENCE = ROOT / "reference"
@@ -62,8 +63,8 @@ def raw_address(address):
     if binascii.crc_hqx(data[:34], 0) != int.from_bytes(data[34:], "big"):
         raise ProjectError("Invalid TON address checksum")
     chain = int.from_bytes(data[1:2], "big", signed=True)
-    if chain != 0:
-        raise ProjectError("Only TON basechain jettons are supported")
+    if chain not in (0,-1):
+        raise ProjectError("Only TON mainnet workchains 0 and -1 are supported")
     return f"{chain}:{data[2:34].hex()}"
 
 
@@ -137,14 +138,17 @@ def read_config(path):
             raise ProjectError("Duplicate pool")
         canonical_pools.add(normalized_pool)
         addresses.add(address)
-        if pool.get("dex") not in DEXES or pool.get("quote") != "TON":
-            raise ProjectError("Only direct native TON pools on STON.fi or DeDust are supported")
+        if pool.get("dex") not in DEXES or pool.get("quote") not in ('TON','USDT'):
+            raise ProjectError("Only confirmed direct TON/USDT pools on STON.fi or DeDust are supported")
+        if pool['quote'] == 'USDT':
+            if pool.get('quote_master') != USDT_MASTER or pool.get('quote_decimals') != 6:
+                raise ProjectError('USDT requires the verified TON Tether contract and six decimals')
         if "fee" in pool and not re.fullmatch(r"[0-9]+(?:\.[0-9]+)?%", str(pool["fee"])):
             raise ProjectError("Pool fee must be a verified percentage")
     if require(cfg, "primary_pool") not in addresses:
         raise ProjectError("Primary pool must be among the confirmed pool addresses")
-    if cfg.get("quote", "TON") != "TON":
-        raise ProjectError("Only native TON quote is supported by this collector")
+    if cfg.get("quote", "TON") not in ('TON','USDT'):
+        raise ProjectError("Unsupported quote")
     links = cfg.get("links", {})
     if not isinstance(links, dict) or set(links) - {"website", "telegram", "x", "staking"}:
         raise ProjectError("Unsupported link keys")
@@ -214,6 +218,10 @@ def read_config(path):
             else:
                 raise ProjectError("Unsupported badge proof: use jetton_min or nft_collection")
     cfg["_badge_icons"] = badge_icons
+    if canonical_address(cfg['master']) == canonical_address(DYOR_MASTER):
+        for key in ('flag_file','flag_emoji','flag_catalog_key'):
+            cfg.pop(key,None)
+        cfg['flag_catalog_key']='095'
     try:
         validate_branding(cfg, path.parent, ROOT / "assets/icon-pack/approved-brand-atlas.json")
     except BrandingError as error:
@@ -819,6 +827,7 @@ on:
     paths:
       - '*.py'
       - 'web/**'
+      - 'assets/**'
       - 'scripts/**'
       - 'tests/**'
       - 'project.json'
@@ -1024,6 +1033,7 @@ html[lang="ru"] .customBadgeDescription [lang="en"] {display:none!important}
         raise ProjectError("Foreign token artwork survived the build")
     install_foundation(output, cfg)
     install_branding(output, cfg, ROOT / "assets/icon-pack/approved-brand-atlas.json")
+    install_v2(output,cfg)
     return output
 
 

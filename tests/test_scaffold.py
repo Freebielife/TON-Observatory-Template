@@ -80,7 +80,10 @@ class ScaffoldTests(unittest.TestCase):
         self.assertNotIn("sectionStatus", page)
         self.assertNotIn("sectionStatus", app)
         self.assertIn('id="refreshData"', page)
-        self.assertIn('id="syncDetail"', page)
+        self.assertNotIn('id="syncDetail"', page)
+        self.assertEqual(page.count('start=ref_freebie_'+self.config['master']),2)
+        self.assertIn('id="discoveredPools"',page)
+        self.assertIn('id="marketFacts"',page)
         self.assertTrue((self.out / "trade_history.py").is_file())
         self.assertTrue((self.out / "tests/test_trade_history.py").is_file())
         self.assertIn("now - trade_history.YEAR", (self.out / "scripts/refresh_observatory.py").read_text())
@@ -100,10 +103,10 @@ class ScaffoldTests(unittest.TestCase):
         self.assertNotIn("CryptoCheck", (self.out / "observatory.py").read_text())
         self.assertEqual([p.name for p in (self.out / "web").glob("*.webp")], ["project-logo.webp"])
         self.assertNotIn("socool.ton", (self.out / "assets.py").read_text())
-        self.assertNotIn("JVault", app)
+        self.assertIn("JVault", (self.out/'supply.py').read_text())  # shared public source, not inherited token positions
         self.assertNotIn("VNUK", app)
-        self.assertIn("const required=['trades','holders'];", app)
-        self.assertIn("Некоторые разделы пока не проиндексированы.", app)
+        self.assertIn("snapshot.updated>1", app)
+        self.assertNotIn("Некоторые разделы пока не проиндексированы.", app)
         self.assertNotIn("const times=['trades','burns','holders']", app)
         self.assertIn('"updated": 1', snapshot)
         commands = [
@@ -121,7 +124,7 @@ class ScaffoldTests(unittest.TestCase):
         index = (self.out / "index.html").read_text()
         self.assertIn(self.config["master"], index)
         for foreign in ("LUDOMAN", "VNUK", "ARNI", "NAPIWAS",
-                        "Joystick", "Phoenix", "JVault", "CryptoCheck",
+                        "Joystick", "Phoenix", "CryptoCheck",
                         "1000ludoman", "socool.ton", "author NFT"):
             self.assertNotIn(foreign, index, foreign)
         self.assertIn("OBSERVATORY_BRAND_ATLAS", index)
@@ -133,9 +136,9 @@ class ScaffoldTests(unittest.TestCase):
             self.assertNotIn(foreign, sprite["positions"])
         self.assertNotIn("mRvnukICHlife", index)
         self.assertIn('if(host==="example.org")return"project";', index)
-        self.assertIn('data-quote-address="EQAAAAAAAA', index)
+        self.assertIn('card.dataset.quoteAddress=pool.token', index)
         self.assertIn('unclassified_contract', (self.out / "observatory.py").read_text())
-        self.assertIn('poolChecked").textContent=""', index)
+        self.assertNotIn('id="poolChecked"', index)
         self.assertIn("OBSERVATORY_BRAND_ATLAS", index)
         self.assertIn("https://github.com/ExampleOrg/SampleToken", index)
         self.assertFalse((self.out / "web/ludoman.webp").exists())

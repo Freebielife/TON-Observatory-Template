@@ -43,6 +43,18 @@ def validate_config(cfg, base, atlas_path):
     if len(choices) != 1:
         raise BrandingError("Confirm one section flag from the catalogue; if absent, ask the user to provide its emoji/image")
     if cfg.get("flag_catalog_key"):
+        key = str(cfg["flag_catalog_key"])
+        from scripts.build_common_flags import EXPECTED_FLAG_NUMBERS
+        number = int(key) if re.fullmatch(r"[0-9]{1,3}", key) else EXPECTED_FLAG_NUMBERS.get(key)
+        if key.lower() == 'dyor':
+            number = 95
+        if number is not None:
+            original = Path(__file__).resolve().parents[1] / 'v2/assets/numbered' / f'{number:03d}.webp'
+            if not 1 <= number <= 200 or not original.is_file():
+                raise BrandingError('Selected flag is unavailable; ask the user for its original image')
+            cfg['_flag'] = original
+            cfg['flag_source'] = f'TONecoFlags #{number:03d} (original WebM, alpha-preserving animated WebP)'
+            return
         atlas = json.loads(Path(atlas_path).read_text())
         if cfg["flag_catalog_key"] not in atlas["positions"]:
             raise BrandingError("Selected flag is unavailable in the bundled catalogue; ask the user for its emoji/image")

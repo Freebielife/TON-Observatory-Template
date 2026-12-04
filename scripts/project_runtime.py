@@ -6,12 +6,12 @@ import os
 import re
 from pathlib import Path
 
-VERSION = "1.3.0"
+VERSION = "2.0.0"
 DEFAULT_MAX_HTML_BYTES = 2_500_000
 
 
 def canonical_address(value):
-    if re.fullmatch(r"0:[0-9a-fA-F]{64}", str(value)):
+    if re.fullmatch(r"(?:0|-1):[0-9a-fA-F]{64}", str(value)):
         return value.lower()
     if not isinstance(value, str) or len(value) != 48:
         raise ValueError("Invalid mainnet TON address")
@@ -19,10 +19,10 @@ def canonical_address(value):
         data = base64.urlsafe_b64decode(value)
     except (ValueError, binascii.Error) as exc:
         raise ValueError("Invalid address encoding") from exc
-    if (len(data) != 36 or data[0] not in (0x11, 0x51) or data[1] != 0 or
+    if (len(data) != 36 or data[0] not in (0x11, 0x51) or data[1] not in (0,255) or
             binascii.crc_hqx(data[:34], 0) != int.from_bytes(data[34:], "big")):
         raise ValueError("Invalid mainnet basechain address or CRC")
-    return "0:" + data[2:34].hex()
+    return str(int.from_bytes(data[1:2], 'big', signed=True)) + ':' + data[2:34].hex()
 
 
 def read_project(root):
@@ -34,10 +34,12 @@ def read_project(root):
 def check_identity(snapshot, project):
     if snapshot.get("schema") != 1 or canonical_address(snapshot.get("token")) != canonical_address(project["master"]):
         raise ValueError("Snapshot belongs to a different token or schema")
-    configured = {canonical_address(p["address"]) for p in project["pools"]}
+    configured = {canonical_address(p["address"]): p.get("quote", "TON") for p in project["pools"]}
     for row in snapshot.get("trades", {}).get("rows", []):
         if canonical_address(row.get("pool")) not in configured:
             raise ValueError("Trade belongs to an unconfigured pool")
+        if row.get("quote", "TON") != configured[canonical_address(row["pool"])]:
+            raise ValueError("Trade quote differs from configured pool")
 
 
 def publish_html(root, result, snapshot):
