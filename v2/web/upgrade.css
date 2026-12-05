@@ -47,8 +47,4 @@
 .supplyAmount strong{font-size:clamp(16px,3vw,24px)!important;line-height:1.2}.supplyDate{color:#b5c9da;font-size:.82rem}
 .supplyValue .brandGlyph,.supplySource .brandGlyph,.supplyAmount .brandGlyph{width:26px;height:26px;flex:0 0 26px}
 .usdGlyph{display:inline-grid;place-items:center;width:26px;height:26px;flex:0 0 26px;border-radius:50%;border:1px solid #6bbca0;color:#a3e6c6;font-weight:750;background:#193e3b}
-.marketFacts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:12px 0}
-.marketFact{display:grid;gap:3px;padding:9px 10px;border:1px solid #36546c;border-radius:10px;min-width:0;overflow-wrap:anywhere;background:#132338}
-.marketFact span,.marketFactNote{font-size:.8rem;color:#aec3d6}.marketFact strong{font-size:.94rem;line-height:1.25}
-.marketFactNote{grid-column:1/-1;margin:3px 0;line-height:1.5}
-@media(max-width:520px){#supply .supplyGrid{grid-template-columns:1fr}.marketFact{padding:8px}.marketFact strong{font-size:.85rem}}
+@media(max-width:520px){#supply .supplyGrid{grid-template-columns:1fr}}

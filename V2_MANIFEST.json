@@ -239,9 +239,9 @@
     "web/controls.js": "8299604b4a6489523e9385982bf5b0752ce24b139bfc0c46815e377adea37eb7",
     "web/market-cap.js": "911df7a997664e159640d70c75b687ae81dc7e2eade024dd6bfd56fc932d74fb",
     "web/pools.js": "c6278847668c54eb1e023539490dc1b815e09f017721b3682db34214e12468e6",
-    "web/quote.js": "3a403b2bdca6f88a9e54a5fd5dda4a7bef66437e5d26bd341f8e046ceeb7d48a",
+    "web/quote.js": "c9acaa039c9a46469b509a6fb85700adb935442a4f009ac4be2536726aafcced",
     "web/supply.js": "5a59c9659bb9446bc7b1863a841909c34f1ef52ebe0b1360a606333564bcfa3e",
     "web/trade-actions.css": "d8e265d2ecf6b8425e4156f6546d8f65a7ee2c838ff63b378a3de759743d87cf",
-    "web/upgrade.css": "136a5ebd2c7e46991cfab9999c8420e8a00d9c0f9d28e9c2c43cc14828fd67dd"
+    "web/upgrade.css": "35eb79e0886e30d5cd289e576103636b7abd53898475b50ba0358f52af214cb4"
   }
 }

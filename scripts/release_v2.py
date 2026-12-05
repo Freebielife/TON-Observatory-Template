@@ -46,7 +46,6 @@ def upgrade_app(output, cfg):
     def snippet(name):
         return (V2 / 'web' / (name + '.js')).read_text().replace('__SYMBOL__', cfg['symbol']).replace('__TOKEN_STORAGE__', token_storage).replace('/1e9', '/1e'+str(cfg['decimals']))
     s = replace(s, 'function chart(){', snippet('quote') + 'function chart(){')
-    s = replace(s, ' const capWithUnit=n=>', ' renderMarketFacts(model);\n const capWithUnit=n=>')
     s = s.replace('Number(row.ton)', 'tradeTon(row)', 1)  # volume bars, before helper
     s = replace(s, ' const step=(end-start)/bins.length;', ' let incomplete=false;\n const step=(end-start)/bins.length;')
     s = replace(s, 'if(!Number.isFinite(value)||value<=0)continue;', 'if(!Number.isFinite(value)){incomplete=true;continue;}if(value<=0)continue;')
@@ -74,7 +73,9 @@ def upgrade_app(output, cfg):
         embedded.insert(0,'project')
     s = replace(s, ' if(applyApprovedBrand(icon,kind))return icon;',
         ' if('+json.dumps(embedded)+'.includes(kind)){icon.classList.add("hasMotionFlag");const face=el("span",undefined,"flagFace");face.style.setProperty("--flag",kind==="project"?"var(--project-flag)":"var(--flag-"+kind+")");icon.append(face);return icon;}\n if(applyApprovedBrand(icon,kind))return icon;')
-    s = replace(s, 'if(headerIcon&&!headerIcon.querySelector(".brandTile"))applyApprovedBrand(headerIcon,"project");', 'if(headerIcon&&!headerIcon.querySelector(".brandGlyph"))headerIcon.append(brandMarkNode("project"));')
+    # The header already has the official project logo as its CSS background.
+    # Flags belong to explicit data-brand labels, not on top of that logo.
+    s = replace(s, ' const headerIcon=document.querySelector(".brand .brandMark");\n if(headerIcon&&!headerIcon.querySelector(".brandTile"))applyApprovedBrand(headerIcon,"project");\n', '')
     s = replace(s,'if(host.includes("geckoterminal"))return"gecko";', 'if(host.includes("geckoterminal"))return"gecko";\n if(host==="dyor.io"||host.endsWith(".dyor.io"))return"dyor";')
     s = replace(s,'const tokenKind=raw===native?"ton":raw===tether?"usdt":null;', 'const tokenKind=raw===native?"ton":raw===tether?"usdt":raw===rawLookupAddress('+json.dumps(DYOR_MASTER)+')?"dyor":null;')
     s = replace(s,'if(!brand)continue;', 'if(!brand || anchor.matches(".tradeActions [data-t=projectChannel]"))continue;')
@@ -95,7 +96,7 @@ def upgrade_page(output, cfg):
     primary=next(p for p in cfg['pools'] if p['address']==cfg['primary_pool'])
     if primary['quote']=='USDT':
         s=replace(s,'data-brand="ton">TON</span></div><h2 data-t="price">','data-brand="usdt">USDT</span></div><h2 data-t="price">')
-    s=s.replace('<small id="syncDetail"></small>','').replace('<div id="plot"></div>','<div id="marketFacts" class="marketFacts"></div><div id="plot"></div>')
+    s=s.replace('<small id="syncDetail"></small>','')
     s=s.replace('<a href="#supply" data-t="navSupply">','<a href="#supply" data-t="navSupply" hidden>')
     # Keep an explicitly configured official staking link, while hiding the
     # section until verified data exists. The useful-links entry stays visible.
