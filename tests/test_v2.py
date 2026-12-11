@@ -36,6 +36,16 @@ row,=trades.swap_rows(event,pool)
 assert row['quote']=='USDT' and row['quoteAmount']=='1.234567' and float(row['tokenAmount'])==2.5
 event['actions'][0]['JettonSwap']['jetton_master_in']['address']='0:'+'b'*64
 assert not list(trades.swap_rows(event,pool))
+native=next(k for k,v in trades.QUOTES.items() if v=='TON' and trades.POOLS[k][0]=='dedust')
+action=event['actions'][0]
+action['JettonSwap']={'dex':'dedust','jetton_master_in':{'address':assets.MASTER_RAW},'amount_in':'2500000','ton_out':487778088,'user_wallet':{'address':'0:'+'a'*64}}
+with patch.object(trades,'dedust_ton_swap',return_value=('214805092','c'*64)):
+ row_native,=trades.swap_rows(event,native)
+ assert row_native['ton']=='0.214805092' and row_native['quoteAmount']==row_native['ton'] and row_native['priceProof']=='c'*64
+with patch.object(trades,'dedust_ton_swap',side_effect=ValueError('no proof')):
+ try: list(trades.swap_rows(event,native))
+ except ValueError: pass
+ else: raise AssertionError('unverified summary credited as a pool price')
 snap={'schema':1,'token':assets.MASTER,'trades':{'rows':[row]}}
 check_identity(snap,p)
 row['quote']='TON'
